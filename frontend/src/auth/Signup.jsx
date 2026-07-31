@@ -2,9 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { validateEmail } from '../../utils/helper.js'
-import { Navbar } from '@/components/Navbar'
+import { Navbar } from '@/components/layout/Navbar.jsx'
+import { signup } from "../services/auth.service";
+import { useAuth } from "../contexts/AuthContext";
 
-const API_URL = "https://itproject-nmnk.onrender.com";
+
+// const API_URL = "https://itproject-nmnk.onrender.com";
+
+// const API_URL = "http://localhost:3000";
 
 
 export const Signup = () => {
@@ -14,19 +19,31 @@ export const Signup = () => {
     password: '',
     confirmPassword: ''
   });
-
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const { login: loginUser } = useAuth();
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate()
 
+
   useEffect(() => {
-    const token = localStorage.getItem('token')
-    if (token) navigate('/')
-  }, [])
+    if (isAuthenticated) {
+      navigate("/");
+    }
+  }, [isAuthenticated, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+
+    if (error) {
+      setError("");
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -45,24 +62,28 @@ export const Signup = () => {
     }
 
     try {
-      const response = await fetch(`${API_URL}/auth/signup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: formData.username, email: formData.email, password: formData.password }),
-        credentials: 'include'
-      })
+      setLoading(true);
+      const data = await signup({
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+      });
 
-      const data = await response.json()
-      if (response.ok) {
-        localStorage.setItem('token', data.token)
-        toast.success('Signup successful!')
-        navigate('/')
-      } else {
-        setError(data.message || 'Signup failed')
-      }
+      loginUser(data.token);
+
+      toast.success("Signup successful!");
+
+      navigate("/");
     } catch (err) {
-      console.error('Signup error', err)
-      setError('Signup failed. Please try again.')
+      console.error(err);
+
+      setError(
+        err.response?.data?.message ||
+        "Signup failed. Please try again."
+      );
+    }
+    finally {
+      setLoading(false);
     }
   };
 
@@ -78,7 +99,7 @@ export const Signup = () => {
         </div>
 
         <div className="w-full max-w-md bg-[#1A1A1A] p-8 rounded-2xl shadow-2xl border border-[#1E90FF]/30 backdrop-blur-sm relative z-10">
-          
+
           <h2 className="text-3xl font-bold text-center mb-4 bg-gradient-to-r from-[#00FF85] to-[#1E90FF] bg-clip-text text-transparent">
             Create Account
           </h2>
@@ -160,9 +181,10 @@ export const Signup = () => {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00FF85] to-[#1E90FF] text-[#0D0D0D] font-bold hover:from-[#00FF85]/90 hover:to-[#1E90FF]/90 hover:shadow-lg hover:shadow-[#00FF85]/25 transform hover:-translate-y-1 transition-all duration-300 tracking-wide mt-6"
+              disabled={loading}
+              className="..."
             >
-              CREATE ACCOUNT
+              {loading ? "Creating Account..." : "CREATE ACCOUNT"}
             </button>
           </form>
 
@@ -174,8 +196,8 @@ export const Signup = () => {
 
           <p className="text-center text-[#FFFFFF]/70">
             Already have an account?{" "}
-            <Link 
-              to="/login" 
+            <Link
+              to="/login"
               className="text-[#FF0099] font-medium hover:text-[#00FF85] hover:underline transition-all duration-200"
             >
               Sign in here

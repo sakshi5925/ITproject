@@ -1,74 +1,38 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
-import io from "socket.io-client";
-import { Code } from "@/components/Code.jsx";
-import { OutputConsole } from "@/components/Output.jsx";
-import { Sidebar } from "@/components/Sidebar";
+import { useSocket } from "@/contexts/SocketContext";
+import { Code } from "@/components/editor/Code.jsx";
+import { OutputConsole } from "@/components/editor/Output.jsx";
+import { Sidebar } from "@/components/editor/Sidebar.jsx";
+import { useAuth } from "@/contexts/AuthContext";
+import { updateFile } from "@/services/room.service";
+import { AIAssistant } from "@/components/editor/AIAssistant.jsx";
 
-const API_URL = "https://itproject-nmnk.onrender.com";
 
-
-const socket = io(API_URL, {
-  transports: ["websocket", "polling"],
-  withCredentials: true
-});
 
 export const CodeEditor = () => {
   const { roomId } = useParams();
+  const { socket } = useSocket();
   const [code, setCode] = useState("// Write your code here...");
   const [language, setLanguage] = useState("javascript");
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
   const [activeFile, setActiveFile] = useState("");
-  const [user, setUser] = useState(null);
-
-  const activeFileRef = useRef(activeFile); 
+  const { user } = useAuth();
+  const [aiOutput, setAiOutput] = useState("");
+  const [showOutput, setShowOutput] = useState(false);
+  const [showAI, setShowAI] = useState(false);
+  const activeFileRef = useRef(activeFile);
 
   useEffect(() => {
-    activeFileRef.current = activeFile; 
+    activeFileRef.current = activeFile;
   }, [activeFile]);
 
-  useEffect(() => {
-    const fetchUserData = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        console.error("No token found");
-        return;
-      }
-
-      try {
-        const decoded = JSON.parse(atob(token.split(".")[1]));
-        console.log("Decoded token:", decoded); 
-
-        const userId = decoded.id; 
-        if (!userId) {
-          console.error("User ID not found in token");
-          return;
-        }
-
-        const response = await fetch(`${API_URL}/auth/user/${userId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`, 
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch user data");
-        }
-
-        const userData = await response.json();
-        console.log("Fetched User Data:", userData); 
-        setUser(userData); 
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    };
-
-    fetchUserData();
-  }, []);
 
 
   useEffect(() => {
+    if (!socket) return;
+
     socket.emit("joinRoom", roomId);
 
     socket.on("previousMessages", (oldMessages) => {
@@ -79,47 +43,70 @@ export const CodeEditor = () => {
       setMessages((prev) => [...prev, newMessage]);
     });
 
-    socket.on("changeCode", (newC, incomingFile) => {
-      if(activeFileRef.current === incomingFile){
-        setCode(newC);
+    socket.on("changeCode", (newCode, incomingFile) => {
+      if (activeFileRef.current === incomingFile) {
+        setCode(newCode);
       }
     });
 
     return () => {
+
       socket.off("previousMessages");
       socket.off("receivedmessage");
       socket.off("changeCode");
     };
-  }, [roomId]);
+  }, [socket, roomId]);
 
-  const handleCodeChange = (newCode) => {
+  const saveTimeout = useRef(null);
+
+  const handleCodeChange = async (newCode) => {
     setCode(newCode);
-    socket.emit("codeUpdate", { roomId, newCode, activeFile: activeFileRef.current }); // Ensure latest activeFile is sent
 
-    // Send a request to update the database
-    if (activeFileRef.current) {
-      fetch(`${API_URL}/api/rooms/file/update/${activeFileRef.current}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: newCode }),
-      })
-        .then((response) => response.json())
-        .then((data) => {
-          if (!data.success) {
-            console.error("Error updating file in database:", data.message);
-          }
-        })
-        .catch((error) => console.error("Error updating file:", error));
+    if (!socket) return;
+
+    socket.emit("codeUpdate", {
+      roomId,
+      newCode,
+      activeFile: activeFileRef.current,
+    });
+
+    if (saveTimeout.current) {
+      clearTimeout(saveTimeout.current);
     }
+
+    saveTimeout.current = setTimeout(async () => {
+      if (!activeFileRef.current) return;
+
+      try {
+        await updateFile(activeFileRef.current, newCode);
+      } catch (err) {
+        console.error("Failed to save file:", err);
+      }
+    }, 500);
   };
 
+
   const handleSendButton = () => {
+    if (!socket) return;
+
     if (message.trim() && user) {
-      socket.emit("send_message", { roomId, username: user.username, message });
+      socket.emit("send_message", {
+        roomId,
+        username: user.username,
+        message,
+      });
+
       setMessage("");
     }
   };
 
+  useEffect(() => {
+    return () => {
+      if (saveTimeout.current) {
+        clearTimeout(saveTimeout.current);
+      }
+    };
+  }, []);
 
   return (
     <div className="flex h-screen bg-zinc-900 overflow-hidden">
@@ -134,15 +121,62 @@ export const CodeEditor = () => {
         setActiveFile={setActiveFile}
       />
 
-      {/* Code Editor + Output Section */}
       <div className="flex flex-col flex-1 min-w-0">
-        <div className="flex-1 h-64 overflow-auto">
-          <Code code={code} setCode={handleCodeChange} language={language} setLanguage={setLanguage} />
+
+        {/* Monaco Editor */}
+        <div className="flex-1 min-h-0">
+          <Code
+            code={code}
+            setCode={handleCodeChange}
+            language={language}
+            setLanguage={setLanguage}
+            filename={activeFile}
+          />
         </div>
 
-        <div className="h-64 p-3">
-          <OutputConsole code={code} language={language} />
+        {/* AI Assistant */}
+        <div className="px-3">
+          <button
+            onClick={() => setShowAI(!showAI)}
+            className="w-full flex justify-between items-center rounded-lg border border-white/10 bg-[#181818] px-4 py-2"
+          >
+            <span>🤖 AI Assistant</span>
+            <span>{showAI ? "▲" : "▼"}</span>
+          </button>
+
+          {showAI && (
+            <div className="mt-2">
+              <AIAssistant
+                code={code}
+                language={language}
+                setCode={handleCodeChange}
+                aiOutput={aiOutput}
+                setAiOutput={setAiOutput}
+              />
+            </div>
+          )}
         </div>
+
+        {/* Output Console */}
+        <div className="px-3 pb-3">
+
+          <button
+            onClick={() => setShowOutput(!showOutput)}
+            className="w-full flex justify-between items-center rounded-lg border border-white/10 bg-[#181818] px-4 py-2"
+          >
+            <span>▶ Output Console</span>
+            <span>{showOutput ? "▲" : "▼"}</span>
+          </button>
+
+          {showOutput && (
+            <OutputConsole
+              code={code}
+              language={language}
+            />
+          )}
+
+        </div>
+
       </div>
 
       {/* Chat Box */}
@@ -150,7 +184,7 @@ export const CodeEditor = () => {
         <div className="p-4 border-b border-gray-700">
           <h2 className="text-lg text-white font-semibold">💬 ChatBox</h2>
         </div>
-        
+
         <div className="flex-1 overflow-y-auto bg-zinc-800 p-3">
           {messages.map((msg, index) => (
             <div key={index} className="text-white text-sm mb-2 break-words">
@@ -169,7 +203,11 @@ export const CodeEditor = () => {
               placeholder="Type a message..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSendButton()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleSendButton();
+                }
+              }}
             />
             <button
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded disabled:opacity-50 disabled:cursor-not-allowed"

@@ -1,6 +1,6 @@
 export const ChatBox = () => {
     return (
-        <div className="w-80 border-l border-[#1E90FF]/30 bg-[#1A1A1A] p-4 flex flex-col shadow-lg">
+        <div className="w-72 border-l border-[#1E90FF]/30 bg-[#1A1A1A] p-4 flex flex-col shadow-lg">
             <h2 className="text-lg font-bold mb-4 bg-gradient-to-r from-[#00FF85] to-[#1E90FF] bg-clip-text text-transparent tracking-wide">
                 💬 ChatBox
             </h2>

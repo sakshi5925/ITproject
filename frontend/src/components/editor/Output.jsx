@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 
-const API_URL = "https://itproject-nmnk.onrender.com";
+// const API_URL = "https://itproject-nmnk.onrender.com";
+const API_URL = "http://localhost:3000";
 
 export const OutputConsole = ({ code, language }) => {
   const [output, setOutput] = useState("");

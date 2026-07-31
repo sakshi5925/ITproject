@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
-import { WorldMap } from "./ui/world-map.jsx";
-import { Button } from "./ui/button.jsx";
+import { WorldMap } from "../ui/world-map.jsx";
+import { Button } from "../ui/button.jsx";
 import { useNavigate } from "react-router-dom";
 
 export function WorldMapDemo() {

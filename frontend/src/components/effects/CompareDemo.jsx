@@ -1,6 +1,6 @@
 import React from "react";
 import { Compare } from "@/components/ui/compare";
-import { Button } from "./ui/button";
+import { Button } from "../ui/button";
 import { useNavigate } from "react-router-dom";
 
 export function CompareDemo() {

@@ -3,6 +3,7 @@ import { Button } from "../components/ui/button";
 import { ColourfulText } from "../components/ui/colourful-text";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Dialog,
   DialogContent,
@@ -14,31 +15,26 @@ import {
 import { Input } from "@/components/ui/input";
 import { v4 as uuidv4 } from "uuid";
 import { toast } from "react-toastify";
-import { Navbar } from '@/components/Navbar'
+import { Navbar } from '@/components/layout/Navbar'
+import { useRoom } from "@/contexts/RoomContext";
 
 
-const API_URL = "https://itproject-nmnk.onrender.com";
+
+// const API_URL = "https://itproject-nmnk.onrender.com";
+
+// const API_URL = "http://localhost:3000";
 
 export const JoinRoom = () => {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
+  const { rooms, fetchRooms, createRoom, joinRoom } = useRoom();
   const [roomName, setRoomName] = useState("");
   const [enteredRoomId, setenteredRoomId] = useState("");
-  const [rooms, setRooms] = useState([]);
   const navigate = useNavigate();
-  const token = localStorage.getItem("token");
-  useEffect(() => {
-    if (!token) return;
-    try {
-      const decoded = JSON.parse(atob(token.split(".")[1]));
-      if (decoded) setUser(decoded);
-    } catch (err) {
-      console.warn('Invalid token, ignoring decode', err);
-    }
-  }, [token]);
+
 
   const handleCreateRoom = async () => {
     if (!roomName.trim()) {
-      alert("Room name cannot be empty!");
+      toast.error("Room name cannot be empty!");
       return;
     }
 
@@ -46,80 +42,50 @@ export const JoinRoom = () => {
     const newRoom = { roomId, roomName, ownerId: user.id, collaborators: [] };
 
     try {
-      const response = await fetch(`${API_URL}/api/rooms`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newRoom),
-        credentials: 'include',
-      });
+      await createRoom(newRoom);
 
-      if (response.ok) {
-        toast.success("Room created Successfully!");
-        navigate(`/editor/${roomId}`);
-      } else {
-        toast.error("Failed to create room");
-      }
-    } catch (error) {
+      toast.success("Room created Successfully!");
+
+      navigate(`/editor/${roomId}`);
+    } catch (err) {
+      console.error(err);
       toast.error("Error creating room");
-      console.error("Error creating room:", error);
     }
   };
 
   const handleRoomJoin = async () => {
-    if (!enteredRoomId) {
+    if (!enteredRoomId.trim()) {
       toast.error("Enter Room ID");
+      return;
     }
-    const userId = user.id;
-    try {
-      const response = await fetch(`${API_URL}/api/rooms/join/${enteredRoomId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
-        credentials: 'include',
-      });
 
-      const data = await response.json();
-      if (response.ok) {
-        toast.success("Joined room successfully!");
-        navigate(`/editor/${enteredRoomId}`);
-      } else {
-        toast.error(data.message);
-      }
-    } catch (error) {
-      console.error("Error joining room:", error);
-      toast.error("Failed to join room");
+    try {
+      await joinRoom(enteredRoomId, user.id);
+
+      toast.success("Joined room successfully!");
+
+      navigate(`/editor/${enteredRoomId}`);
+    } catch (err) {
+      console.error(err);
+
+      toast.error(
+        err.response?.data?.message ||
+        "Failed to join room"
+      );
     }
   };
 
-  useEffect(() => {
-    const fetchJoinedRooms = async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/rooms/getrooms/${user?.id}`, {
-          credentials: 'include'
-        });
-        const data = await response.json();
-        console.log("Fetched rooms:", data.rooms);
-
-        if (response.ok) {
-          setRooms(data.rooms);
-        } else {
-          toast.error(data.message || "Failed to fetch joined rooms");
-        }
-      } catch (error) {
-        console.error("Error fetching rooms:", error);
-      }
-    };
-
-    if (user?.id) {
-      fetchJoinedRooms();
-    }
-  }, [user]);
+ useEffect(() => {
+  if (user?.id) {
+    fetchRooms(user.id);
+  }
+}, [user, fetchRooms]);
 
   return (
     <>
       <Navbar />
       <div className="min-h-screen w-full flex flex-col justify-center items-center relative overflow-hidden bg-[#0D0D0D] px-4 py-8">
-        
+
         {/* Animated background elements */}
         <div className="absolute inset-0 opacity-20">
           <div className="absolute top-1/4 left-1/4 w-40 h-40 bg-[#00FF85] rounded-full blur-3xl animate-pulse"></div>
@@ -137,8 +103,8 @@ export const JoinRoom = () => {
               Welcome <ColourfulText text={user?.username || ""} />
             </h1>
           </motion.div>
-          
-          <motion.p 
+
+          <motion.p
             className="text-[#FFFFFF]/70 text-lg md:text-xl max-w-xl font-light"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -147,7 +113,7 @@ export const JoinRoom = () => {
             Create a room to start collaborating, or join an existing one using a Room ID.
           </motion.p>
 
-          <motion.div 
+          <motion.div
             className="flex flex-wrap justify-center gap-6 mt-4"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -173,7 +139,7 @@ export const JoinRoom = () => {
                   className="w-full px-4 py-3 rounded-xl bg-[#0D0D0D] border border-[#1E90FF]/50 text-[#FFFFFF] placeholder-[#FFFFFF]/40 focus:outline-none focus:ring-2 focus:ring-[#00FF85] focus:border-[#00FF85] transition-all duration-300"
                 />
                 <DialogFooter>
-                  <button 
+                  <button
                     onClick={handleCreateRoom}
                     className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00FF85] to-[#1E90FF] text-[#0D0D0D] font-bold hover:from-[#00FF85]/90 hover:to-[#1E90FF]/90 hover:shadow-lg hover:shadow-[#00FF85]/25 transform hover:-translate-y-1 transition-all duration-300 tracking-wide"
                   >
@@ -203,7 +169,7 @@ export const JoinRoom = () => {
                   className="w-full px-4 py-3 rounded-xl bg-[#0D0D0D] border border-[#1E90FF]/50 text-[#FFFFFF] placeholder-[#FFFFFF]/40 focus:outline-none focus:ring-2 focus:ring-[#00FF85] focus:border-[#00FF85] transition-all duration-300"
                 />
                 <DialogFooter>
-                  <button 
+                  <button
                     onClick={handleRoomJoin}
                     className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00FF85] to-[#1E90FF] text-[#0D0D0D] font-bold hover:from-[#00FF85]/90 hover:to-[#1E90FF]/90 hover:shadow-lg hover:shadow-[#00FF85]/25 transform hover:-translate-y-1 transition-all duration-300 tracking-wide"
                   >
@@ -217,7 +183,7 @@ export const JoinRoom = () => {
 
         {/* Rooms Grid */}
         {rooms.length > 0 && (
-          <motion.div 
+          <motion.div
             className="w-full max-w-6xl flex flex-col items-center justify-center mt-16 relative z-10"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

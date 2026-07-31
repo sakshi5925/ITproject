@@ -1,9 +1,9 @@
-import { CompareDemo } from "@/components/CompareDemo"
+import { CompareDemo } from "@/components/effects/CompareDemo"
 import { Button } from "@/components/ui/button"
-import { WorldMapDemo } from "@/components/WorldMapDemo"
+import { WorldMapDemo } from "@/components/effects/WorldMapDemo"
 import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
-import { Navbar } from "@/components/Navbar"
+import { Navbar } from "@/components/layout/Navbar"
 
 export const Home = () => {
     

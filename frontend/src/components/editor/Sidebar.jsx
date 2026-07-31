@@ -1,15 +1,16 @@
 import { useState, useEffect } from "react";
 import { FaUpload } from "react-icons/fa";
 import { toast } from "react-toastify";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { MdDeleteForever } from "react-icons/md";
 import { FaDownload } from "react-icons/fa";
 import { IoIosCreate } from "react-icons/io";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = "https://itproject-nmnk.onrender.com";
+// const API_URL = "https://itproject-nmnk.onrender.com";
+const API_URL = "http://localhost:3000";
 
 export const Sidebar = ({ roomId, setCode, handleCodeChange, code, language, activeFile, setActiveFile }) => {
   const [files, setFiles] = useState([]);
@@ -204,7 +205,7 @@ export const Sidebar = ({ roomId, setCode, handleCodeChange, code, language, act
   };
 
   return (
-    <div className="w-64 h-full bg-[#1A1A1A] text-[#FFFFFF] flex flex-col p-4 border-r border-[#1E90FF]/30 shadow-lg">
+    <div className="w-52 h-full bg-[#1A1A1A] text-[#FFFFFF] flex flex-col p-4 border-r border-[#1E90FF]/30 shadow-lg">
       <div className="flex justify-between">
         <h2 className="text-2xl font-extrabold mb-4 tracking-wide bg-gradient-to-r from-[#00FF85] to-[#1E90FF] bg-clip-text text-transparent">
           CoCode

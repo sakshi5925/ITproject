@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState, useMemo, useId } from "react";
 // import Particles from "@tsparticles/react";
-import Particles from "react-tsparticles";
+import Particles from "@tsparticles/react";
 import { loadSlim } from "@tsparticles/slim";
 import { motion, useAnimation } from "framer-motion";
 import { cn } from "@/lib/utils";

@@ -3,17 +3,21 @@ import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { validateEmail } from '../../utils/helper.js'
 import { toast } from "react-toastify";
-import { BackgroundLinesDemo } from '@/components/bg.jsx';
-import { Navbar } from '@/components/Navbar'
+import { Navbar } from '@/components/layout/Navbar.jsx'
+import { login } from "../services/auth.service";
+import { useAuth } from "../contexts/AuthContext";
 
 
-const API_URL = "https://itproject-nmnk.onrender.com";
+// const API_URL = "https://itproject-nmnk.onrender.com";
+// const API_URL = "http://localhost:3000";
 
 
 export const Login = () => {
+  const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
+  const { login: loginUser } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -31,35 +35,63 @@ export const Login = () => {
 
     setError("");
 
+    // try {
+    //   const response = await fetch(`${API_URL}/auth/login`, {
+    //     method: "POST",
+    //     headers: {
+    //       "Content-Type": "application/json",
+    //     },
+    //     body: JSON.stringify({ email, password }),
+    //     credentials: "include", // Ensures cookies (JWT) are stored in the browser
+    //   });
+
+    //   const data = await response.json();
+
+    //   if (response.ok) {
+    //     localStorage.setItem("token", data.token); // Store token for future API calls
+    //     toast.success("Login successful!");
+    //     navigate("/"); // Redirect user on successful login
+    //   } else {
+    //     setError(data.message || "Invalid email or password");
+    //   }
+    // } catch (error) {
+    //   console.error("Login error:", error);
+    //   setError("Something went wrong. Please try again.");
+    // }
+
     try {
-      const response = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email, password }),
-        credentials: "include", // Ensures cookies (JWT) are stored in the browser
+
+      setLoading(true);
+      const data = await login({
+        email,
+        password,
       });
 
-      const data = await response.json();
+      loginUser(data.token);
 
-      if (response.ok) {
-        localStorage.setItem("token", data.token); // Store token for future API calls
-        toast.success("Login successful!");
-        navigate("/"); // Redirect user on successful login
-      } else {
-        setError(data.message || "Invalid email or password");
-      }
-    } catch (error) {
-      console.error("Login error:", error);
-      setError("Something went wrong. Please try again.");
+      toast.success("Login successful!");
+
+      navigate("/");
+    } catch (err) {
+      console.error(err);
+
+      setError(
+        err.response?.data?.message ||
+        "Invalid email or password"
+      );
+    }
+    finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    const token = localStorage.getItem('token')
-    if (token) navigate('/')
-  }, [])
+    const token = localStorage.getItem("token");
+
+    if (token) {
+      navigate("/");
+    }
+  }, [navigate]);
 
   return (
     <>
@@ -92,7 +124,10 @@ export const Login = () => {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError("");
+                }}
                 required
                 placeholder="Enter your email"
                 className="w-full px-4 py-3 rounded-xl bg-[#0D0D0D] border border-[#1E90FF]/50 text-[#FFFFFF] placeholder-[#FFFFFF]/40 focus:outline-none focus:ring-2 focus:ring-[#00FF85] focus:border-[#00FF85] transition-all duration-300 shadow-inner"
@@ -104,7 +139,10 @@ export const Login = () => {
               <input
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError("");
+                }}
                 required
                 placeholder="Enter your password"
                 className="w-full px-4 py-3 rounded-xl bg-[#0D0D0D] border border-[#1E90FF]/50 text-[#FFFFFF] placeholder-[#FFFFFF]/40 focus:outline-none focus:ring-2 focus:ring-[#00FF85] focus:border-[#00FF85] transition-all duration-300 shadow-inner"
@@ -113,9 +151,10 @@ export const Login = () => {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00FF85] to-[#1E90FF] text-[#0D0D0D] font-bold hover:from-[#00FF85]/90 hover:to-[#1E90FF]/90 hover:shadow-lg hover:shadow-[#00FF85]/25 transform hover:-translate-y-1 transition-all duration-300 tracking-wide mt-2"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00FF85] to-[#1E90FF] text-[#0D0D0D] font-bold disabled:opacity-50 disabled:cursor-not-allowed hover:from-[#00FF85]/90 hover:to-[#1E90FF]/90 transition-all duration-300"
             >
-              Login
+              {loading ? "Logging in..." : "Login"}
             </button>
           </form>
 
