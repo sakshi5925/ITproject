@@ -1,145 +1,92 @@
-import mongoose from "mongoose";
-import Room from "../modules/Room.js";
-import { User } from "../modules/User.js";
-import File from "../modules/File.js";
-
+import * as roomService from "../services/room.service.js";
 
 export const createRoom = async (req, res) => {
     try {
-        const { roomId, roomName, ownerId } = req.body;
-        // console.log(roomId, roomName, ownerId);
+        const room = await roomService.createRoom(req.body);
 
-        // Validate if ownerId is a valid ObjectId
-        if (!mongoose.Types.ObjectId.isValid(ownerId)) {
-            return res.status(400).json({ message: "Invalid owner ID format" });
-        }
-
-        const owner = await User.findById(ownerId);
-        console.log("owner: ", owner)
-        if (!owner) {
-            return res.status(404).json({ message: "User not found" });
-        }
-
-        // Create room with owner as the first collaborator
-        const newRoom = new Room({
-            room_id: roomId,
-            room_name: roomName,
-            owner: owner._id,
-            collaborators: [owner._id], // Owner is added as a collaborator
-        });
-
-        await newRoom.save();
-        res.status(201).json(newRoom);
+        res.status(201).json(room);
     } catch (error) {
-        console.error("Error creating room:", error);
-        res.status(500).json({ message: "Server error" });
+        console.error(error);
+
+        res.status(error.status || 500).json({
+            message: error.message,
+        });
     }
 };
-
-
-
 
 export const getRoomDetails = async (req, res) => {
     try {
-        const { roomId } = req.params;
-        // console.log(roomId);
-        const room = await Room.findOne({ room_id: roomId }).populate("collaborators", "username");
+        const room = await roomService.getRoomDetails(
+            req.params.roomId
+        );
 
-        if (!room) {
-            return res.status(404).json({ message: "Room not found" });
-        }
-
-        res.status(200).json({
-            room_id: room.room_id,
-            room_name: room.room_name,
-            collaborators: room.collaborators.map((user) => ({ name: user.username })),
-        });
+        res.status(200).json(room);
     } catch (error) {
-        console.error("Error fetching room details:", error);
-        res.status(500).json({ message: "Server error" });
+        console.error(error);
+
+        res.status(error.status || 500).json({
+            message: error.message,
+        });
     }
 };
-
-
-
 
 export const joinRoom = async (req, res) => {
     try {
-        const { roomId } = req.params;
-        const { userId } = req.body;
+        const room = await roomService.joinRoom(
+            req.params.roomId,
+            req.body.userId
+        );
 
-        const room = await Room.findOne({ room_id: roomId });
-        if (!room) {
-            return res.status(404).json({ message: "Room not found" });
-        }
-
-        const user = await User.findById(userId);
-
-        if (!user) {
-            return res.status(404).json({ message: "User not found" });
-        }
-
-        if (room.collaborators.includes(user._id)) {
-            return res.status(200).json({ message: "Joined room successfully", room });
-        }
-
-        room.collaborators.push(user._id);
-        await room.save();
-
-        return res.status(200).json({ message: "Joined room successfully", room });
+        res.status(200).json({
+            message: "Joined room successfully",
+            room,
+        });
     } catch (error) {
-        console.error("Error joining room:", error);
-        res.status(500).json({ message: "Internal Server Error" });
+        console.error(error);
+
+        res.status(error.status || 500).json({
+            message: error.message,
+        });
     }
 };
 
-
 export const getRooms = async (req, res) => {
-    const { userId } = req.params;
-
     try {
-        if (!userId) {
-            return res.status(400).json({
-                success: false,
-                message: "UserId required",
-            });
-        }
+        const rooms = await roomService.getRooms(
+            req.params.userId
+        );
 
-
-        const rooms = await Room.find({ collaborators: userId })
-            .populate("owner", "name email")
-            .populate("collaborators", "name email");
-
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             rooms,
         });
-
     } catch (error) {
-        console.error("Error fetching rooms:", error);
-        return res.status(500).json({
+        console.error(error);
+
+        res.status(error.status || 500).json({
             success: false,
-            message: "Internal Server Error",
+            message: error.message,
         });
     }
 };
 
-
 export const updateFile = async (req, res) => {
-    const { fileId } = req.params;
-    const { content } = req.body;
-
     try {
-        const updatedFile = await File.findByIdAndUpdate(fileId, { content }, { new: true });
+        const updatedFile = await roomService.updateFile(
+            req.params.fileId,
+            req.body.content
+        );
 
-        if (!updatedFile) {
-            return res.status(404).json({ success: false, message: "File not found" });
-        }
-
-        res.json({ success: true, updatedFile });
+        res.status(200).json({
+            success: true,
+            updatedFile,
+        });
     } catch (error) {
-        console.error("Error updating file:", error);
-        res.status(500).json({ success: false, message: "Server error" });
+        console.error(error);
+
+        res.status(error.status || 500).json({
+            success: false,
+            message: error.message,
+        });
     }
 };
-

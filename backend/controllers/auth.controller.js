@@ -1,70 +1,60 @@
-import { User } from "../modules/User.js";
-import bcrypt from 'bcryptjs';
-import { generateToken } from "../utils/generateToken.js";
+import * as authService from "../services/auth.service.js";
 
 export const RegisterUser = async (req, res) => {
-  try {
-    const { username, email, password, confirmPassword } = req.body;
-    let user = await User.findOne({ email });
-    if (user) return res.status(400).json({ message: "You already have an account" });
+    try {
 
-    const salt = await bcrypt.genSalt(10);
-    const hash = await bcrypt.hash(password, salt);
+        console.log("RegisterUser called with body:", req.body);
+        const { token } = await authService.registerUser(req.body);
 
-    user = await User.create({
-      username,
-      email,
-      password: hash,
-    });
+        res.cookie("token", token, { httpOnly: true });
 
-    let token = generateToken(user);
-    res.cookie("token", token, { httpOnly: true });
+        res.status(201).json({
+            success: true,
+            message: "User Registered Successfully",
+            token,
+        });
+    } catch (error) {
+        console.error("Error in RegisterUser:", error);
 
-    res.status(201).json({
-      success: true,
-      message: "User Registered Successfully",
-      token,
-    });
-  } catch (error) {
-    console.error("Error in RegisterUser:", error);
-    res.status(500).json({ message: "Signup failed. Please try again." });
-  }
+        res.status(error.status || 500).json({
+            success: false,
+            message: error.message || "Signup failed. Please try again.",
+        });
+    }
 };
-
 
 export const LoginUser = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    let user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: "Invalid email or password" });
+    try {
+        const { token } = await authService.loginUser(req.body);
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Invalid email or password" });
+        res.cookie("token", token, { httpOnly: true });
 
-    let token = generateToken(user);
-    res.cookie("token", token, { httpOnly: true });
+        res.status(200).json({
+            success: true,
+            message: "User logged in successfully",
+            token,
+        });
+    } catch (error) {
+        console.error("Error in LoginUser:", error);
 
-    res.status(200).json({
-      success: true,
-      message: "User logged in successfully",
-      token,
-    });
-  } catch (error) {
-    console.error("Error in login User", error);
-    res.status(500).json({ message: "Something went wrong" });
-  }
+        res.status(error.status || 500).json({
+            success: false,
+            message: error.message || "Something went wrong.",
+        });
+    }
 };
-
 
 export const getUserDetails = async (req, res) => {
-  try {
-    const user = await User.findById(req.params.userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
+    try {
+        const user = await authService.getUserDetails(req.params.userId);
 
-    res.status(200).json({ id: user._id, username: user.username, email: user.email });
-  } catch (error) {
-    console.error("Error fetching user details:", error);
-    res.status(500).json({ message: "Server error" });
-  }
+        res.status(200).json(user);
+    } catch (error) {
+        console.error("Error fetching user details:", error);
+
+        res.status(error.status || 500).json({
+            success: false,
+            message: error.message || "Server error",
+        });
+    }
 };
-
