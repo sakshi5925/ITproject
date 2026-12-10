@@ -11,7 +11,6 @@ import aiRoutes from "./routes/ai.routes.js";
 import {initSocket} from './socket/socket.js';
 
 dotenv.config();
-connectDB();
 
 const app = express();
 const server = createServer(app);
@@ -29,10 +28,6 @@ app.use(express.json());
 
 // app.use(cors(corsOptions));
 // app.options("*", cors(corsOptions));
-
-
-
-
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -54,6 +49,12 @@ app.use("/api/ai", aiRoutes);
 
 initSocket(server);
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-  console.log(`Server is Running on the PORT ${PORT}`);
-})
+
+const startServer = async () => {
+  await connectDB();
+  server.listen(PORT, () => {
+    console.log(`Server is Running on the PORT ${PORT}`);
+  });
+};
+
+startServer();
